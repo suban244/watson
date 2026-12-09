@@ -26,3 +26,13 @@ class ConversationDetail(ConversationRead):
 
 class ConversationUpdate(BaseModel):
     title: str = Field(min_length=1, max_length=120)
+
+
+class SteerRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=8000)
+
+
+class SteerAccepted(BaseModel):
+    """`id` matches the `data-enqueued-messages` part the stream sends on delivery."""
+
+    id: str

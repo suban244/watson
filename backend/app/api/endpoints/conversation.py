@@ -11,10 +11,10 @@ from services import conversations as conversation_service
 
 router = APIRouter()
 
-_VISIBLE_USER_PARTS = {"text", "file"}
+VISIBLE_USER_PARTS = {"text", "file"}
 
 
-def _as_turns(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def as_turns(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Shape dumped history the way the live stream builds it.
 
     `dump_messages` makes one assistant message per model response and puts
@@ -25,7 +25,7 @@ def _as_turns(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     turns: list[dict[str, Any]] = []
     for message in messages:
         if message["role"] == "user" and not any(
-            part["type"] in _VISIBLE_USER_PARTS for part in message["parts"]
+            part["type"] in VISIBLE_USER_PARTS for part in message["parts"]
         ):
             continue
         previous = turns[-1] if turns else None
@@ -60,7 +60,7 @@ async def get_conversation(conversation_id: uuid.UUID, session: SessionDep):
     )
     return ConversationDetail(
         **ConversationRead.model_validate(conversation).model_dump(),
-        messages=_as_turns(
+        messages=as_turns(
             [
                 m.model_dump(mode="json", by_alias=True, exclude_none=True)
                 for m in ui_messages

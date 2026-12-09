@@ -4,7 +4,8 @@
 	import { replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
-	import { stopChat } from '$lib/api';
+	import { SvelteSet } from 'svelte/reactivity';
+	import { errorMessage, steerChat, stopChat } from '$lib/api';
 	import Icon from '$lib/components/Icon.svelte';
 	import { conversations } from './conversations.svelte';
 	import Markdown from './Markdown.svelte';
@@ -39,11 +40,53 @@
 		onData: (part) => {
 			if (part.type === 'data-conversation-title') {
 				conversations.setTitle(chatId, (part.data as { title: string }).title);
+			} else if (part.type === STEER_PART && part.id) {
+				delivered.add(part.id);
+				queued = queued.filter((q) => q.id !== part.id);
 			}
 		}
 	});
 
 	const busy = $derived(chat.status === 'submitted' || chat.status === 'streaming');
+
+	// ── Steering: messages sent while Watson is replying ──
+	// The server queues them into the running reply and, when Watson reads one,
+	// streams a data part with the same id at that point in the reply.
+	const STEER_PART = 'data-enqueued-messages';
+	type Queued = { key: number; id: string | null; text: string };
+	let queued = $state<Queued[]>([]);
+	let nextKey = 0;
+	/** Ids already delivered, in case the stream gets there before the steer response. */
+	const delivered = new SvelteSet<string>();
+	/** Sent just as the run ended: goes out as a normal message once the chat is idle. */
+	let afterRun: string[] = [];
+
+	async function steer(text: string) {
+		const key = nextKey++;
+		queued.push({ key, id: null, text });
+		const id = await steerChat(chatId, text).catch(() => null);
+		if (id === null) afterRun.push(text);
+		const current = queued.find((q) => q.key === key);
+		if (id === null || delivered.has(id)) queued = queued.filter((q) => q.key !== key);
+		else if (current) current.id = id;
+		// The reply may have ended while this was in flight.
+		if (!busy) settle();
+	}
+
+	/** Once a reply has ended, deal with what was sent into it but never read. */
+	function settle() {
+		// Stopped or failed before Watson read these: hand them back.
+		if (queued.length) {
+			input = [...queued.map((q) => q.text), input].filter(Boolean).join('\n\n');
+			queued = [];
+			tick().then(resize);
+		}
+		if (afterRun.length) {
+			const text = afterRun.join('\n\n');
+			afterRun = [];
+			send(text);
+		}
+	}
 
 	// ── Composer ──
 	let input = $state('');
@@ -57,10 +100,12 @@
 
 	async function send(text: string) {
 		const trimmed = text.trim();
-		if (!trimmed || busy) return;
+		if (!trimmed) return;
 		input = '';
 		await tick();
 		resize();
+		stick = true;
+		if (busy) return steer(trimmed);
 
 		if (!started) {
 			started = true;
@@ -69,8 +114,9 @@
 			replaceState(resolve('/c/[id]', { id: chatId }), {});
 		}
 		conversations.touch(chatId);
-		stick = true;
+		// Resolves when the reply has ended, however it ended.
 		await chat.sendMessage({ text: trimmed });
+		settle();
 	}
 
 	function onKeydown(e: KeyboardEvent) {
@@ -130,14 +176,68 @@
 		return message.parts.map((p) => (p.type === 'text' ? p.text : '')).join('');
 	}
 
-	/** True while the reply has nothing on screen yet, to show the typing dots. */
+	type Part = UIMessage['parts'][number];
+	type Segment = { kind: 'assistant'; parts: Part[] } | { kind: 'user'; text: string };
+
+	/** A reply split where Watson read a steering message, so the thread reads in order. */
+	function segments(message: UIMessage): Segment[] {
+		const out: Segment[] = [];
+		for (const part of message.parts) {
+			if (part.type === STEER_PART) {
+				const { messages } = part.data as { messages: UIMessage[] };
+				for (const m of messages) {
+					if (m.role === 'user') out.push({ kind: 'user', text: userText(m) });
+				}
+				continue;
+			}
+			const last = out.at(-1);
+			if (last?.kind === 'assistant') last.parts.push(part);
+			else out.push({ kind: 'assistant', parts: [part] });
+		}
+		return out;
+	}
+
+	function hasContent(parts: Part[]): boolean {
+		return parts.some((p) => p.type !== 'step-start' && !p.type.startsWith('data-'));
+	}
+
+	/** A refused request's error is its raw body; show FastAPI's `detail` alone. */
+	const errorText = $derived(errorMessage(chat.error?.message ?? ''));
+
+	/** True while the reply has nothing new on screen yet, to show the typing dots. */
 	const waiting = $derived.by(() => {
 		if (chat.status === 'submitted') return true;
 		if (chat.status !== 'streaming') return false;
 		const last = chat.messages.at(-1);
-		return last?.role !== 'assistant' || !last.parts.some((p) => p.type !== 'step-start');
+		if (last?.role !== 'assistant') return true;
+		const tail = segments(last).at(-1);
+		return tail?.kind !== 'assistant' || !hasContent(tail.parts);
 	});
 </script>
+
+{#snippet avatar()}
+	<div
+		class="mt-[2px] flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent font-serif text-[13px] font-semibold text-white"
+	>
+		W
+	</div>
+{/snippet}
+
+{#snippet userBubble(text: string, pending = false)}
+	<div class="flex flex-col items-end gap-1">
+		<div
+			class={[
+				'max-w-[80%] rounded-2xl rounded-br-md bg-accent-soft px-4 py-[10px] text-[14px] whitespace-pre-wrap text-ink',
+				pending && 'opacity-60'
+			]}
+		>
+			{text}
+		</div>
+		{#if pending}
+			<p class="font-mono text-[10px] text-ink-3">Watson will read this next</p>
+		{/if}
+	</div>
+{/snippet}
 
 <div class="flex h-full flex-col">
 	<div bind:this={scroller} onscroll={onScroll} class="flex-1 overflow-y-auto">
@@ -170,46 +270,38 @@
 			<div class="space-y-6">
 				{#each chat.messages as message (message.id)}
 					{#if message.role === 'user'}
-						<div class="flex justify-end">
-							<div
-								class="max-w-[80%] rounded-2xl rounded-br-md bg-accent-soft px-4 py-[10px] text-[14px] whitespace-pre-wrap text-ink"
-							>
-								{userText(message)}
-							</div>
-						</div>
+						{@render userBubble(userText(message))}
 					{:else if message.role === 'assistant'}
-						<div class="flex gap-3">
-							<div
-								class="mt-[2px] flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent font-serif text-[13px] font-semibold text-white"
-							>
-								W
-							</div>
-							<div class="min-w-0 flex-1 text-[14px] text-ink">
-								{#each message.parts as part, i (i)}
-									{#if part.type === 'text'}
-										<Markdown text={part.text} />
-									{:else if part.type === 'file' && part.mediaType.startsWith('image/')}
-										<img
-											src={part.url}
-											alt={part.filename ?? 'Chart'}
-											class="my-2 max-w-full rounded-lg border border-line bg-white"
-										/>
-									{:else if isToolUIPart(part)}
-										<ToolChip {part} />
-									{/if}
-								{/each}
-							</div>
-						</div>
+						{#each segments(message) as segment, s (s)}
+							{#if segment.kind === 'user'}
+								{@render userBubble(segment.text)}
+							{:else if hasContent(segment.parts)}
+								<div class="flex gap-3">
+									{@render avatar()}
+									<div class="min-w-0 flex-1 text-[14px] text-ink">
+										{#each segment.parts as part, i (i)}
+											{#if part.type === 'text'}
+												<Markdown text={part.text} />
+											{:else if part.type === 'file' && part.mediaType.startsWith('image/')}
+												<img
+													src={part.url}
+													alt={part.filename ?? 'Chart'}
+													class="my-2 max-w-full rounded-lg border border-line bg-white"
+												/>
+											{:else if isToolUIPart(part)}
+												<ToolChip {part} />
+											{/if}
+										{/each}
+									</div>
+								</div>
+							{/if}
+						{/each}
 					{/if}
 				{/each}
 
 				{#if waiting}
 					<div class="flex gap-3">
-						<div
-							class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent font-serif text-[13px] font-semibold text-white"
-						>
-							W
-						</div>
+						{@render avatar()}
 						<div class="flex items-center gap-1 pt-1" aria-label="Watson is thinking">
 							<span class="typing-dot"></span><span class="typing-dot"></span><span
 								class="typing-dot"
@@ -218,6 +310,10 @@
 					</div>
 				{/if}
 
+				{#each queued as item (item.key)}
+					{@render userBubble(item.text, true)}
+				{/each}
+
 				{#if chat.error}
 					<div
 						class="flex items-start gap-2 rounded-xl border border-negative/30 bg-negative-soft px-4 py-3 text-[13px] text-negative"
@@ -225,7 +321,7 @@
 						<Icon name="alert" size={15} class="mt-[2px]" />
 						<div class="flex-1">
 							<p class="font-semibold">Something went wrong</p>
-							<p class="mt-[2px] font-mono text-[11px] break-words">{chat.error.message}</p>
+							<p class="mt-[2px] font-mono text-[11px] break-words">{errorText}</p>
 						</div>
 						<button
 							type="button"
@@ -253,10 +349,21 @@
 				oninput={resize}
 				onkeydown={onKeydown}
 				rows="1"
-				placeholder="Message Watson…"
+				placeholder={busy ? 'Add to the reply…' : 'Message Watson…'}
 				aria-label="Message Watson"
 				class="max-h-[200px] flex-1 resize-none border-none bg-transparent px-2 py-[7px] text-[14px] text-ink placeholder:text-ink-3 focus:ring-0"
 			></textarea>
+			{#if !busy || input.trim()}
+				<button
+					type="submit"
+					disabled={!input.trim()}
+					title={busy ? 'Send to the reply' : 'Send'}
+					aria-label={busy ? 'Send to the reply' : 'Send'}
+					class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl bg-accent text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+				>
+					<Icon name="send" size={15} />
+				</button>
+			{/if}
 			{#if busy}
 				<button
 					type="button"
@@ -266,16 +373,6 @@
 					class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl bg-ink text-white transition-opacity hover:opacity-90"
 				>
 					<Icon name="stop" size={14} />
-				</button>
-			{:else}
-				<button
-					type="submit"
-					disabled={!input.trim()}
-					title="Send"
-					aria-label="Send"
-					class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl bg-accent text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-				>
-					<Icon name="send" size={15} />
 				</button>
 			{/if}
 		</form>

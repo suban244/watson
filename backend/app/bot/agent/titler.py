@@ -24,7 +24,7 @@ from its first exchange.
 )
 
 
-def _first_user_text(messages: Sequence[ModelMessage]) -> str | None:
+def first_user_text(messages: Sequence[ModelMessage]) -> str | None:
     for message in messages:
         if not isinstance(message, ModelRequest):
             continue
@@ -38,7 +38,7 @@ def _first_user_text(messages: Sequence[ModelMessage]) -> str | None:
 
 async def generate_title(messages: Sequence[ModelMessage], reply: str) -> str | None:
     """A short title for a conversation, or None if one couldn't be made."""
-    user_text = _first_user_text(messages)
+    user_text = first_user_text(messages)
     if not user_text:
         return None
     try:

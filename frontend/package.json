@@ -41,6 +41,9 @@
 		"@ai-sdk/svelte": "5.0.181",
 		"ai": "7.0.181",
 		"dompurify": "3.5.0",
-		"marked": "18.2.1"
+		"marked": "18.2.1",
+		"vega": "6.4.0",
+		"vega-embed": "7.4.1",
+		"vega-lite": "6.5.0"
 	}
 }

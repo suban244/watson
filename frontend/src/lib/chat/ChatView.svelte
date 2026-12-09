@@ -8,8 +8,9 @@
 	import { errorMessage, steerChat, stopChat } from '$lib/api';
 	import Icon from '$lib/components/Icon.svelte';
 	import { conversations } from './conversations.svelte';
+	import { NESTED_CALL_PART, nestedCall, foldNestedCalls } from './components';
 	import Markdown from './Markdown.svelte';
-	import ToolChip from './ToolChip.svelte';
+	import ToolView from './ToolView.svelte';
 
 	let {
 		id,
@@ -181,8 +182,9 @@
 
 	/** A reply split where Watson read a steering message, so the thread reads in order. */
 	function segments(message: UIMessage): Segment[] {
+		const parts = foldNestedCalls(message.parts);
 		const out: Segment[] = [];
-		for (const part of message.parts) {
+		for (const part of parts) {
 			if (part.type === STEER_PART) {
 				const { messages } = part.data as { messages: UIMessage[] };
 				for (const m of messages) {
@@ -198,7 +200,9 @@
 	}
 
 	function hasContent(parts: Part[]): boolean {
-		return parts.some((p) => p.type !== 'step-start' && !p.type.startsWith('data-'));
+		return parts.some(
+			(p) => p.type === NESTED_CALL_PART || (p.type !== 'step-start' && !p.type.startsWith('data-'))
+		);
 	}
 
 	/** A refused request's error is its raw body; show FastAPI's `detail` alone. */
@@ -289,7 +293,9 @@
 													class="my-2 max-w-full rounded-lg border border-line bg-white"
 												/>
 											{:else if isToolUIPart(part)}
-												<ToolChip {part} />
+												<ToolView {part} />
+											{:else if nestedCall(part)}
+												<ToolView part={nestedCall(part)!} />
 											{/if}
 										{/each}
 									</div>

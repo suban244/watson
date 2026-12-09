@@ -83,6 +83,17 @@ async def get_transaction(
     return await session.get(Transaction, transaction_id)
 
 
+async def get_transactions(
+    session: AsyncSession, transaction_ids: Sequence[uuid.UUID]
+) -> Sequence[Transaction]:
+    """The transactions with these ids, newest first; unknown ids are skipped."""
+    return await list_transactions(
+        session,
+        conditions=[Transaction.id.in_(transaction_ids)],
+        limit=len(transaction_ids),
+    )
+
+
 async def update_transaction(
     session: AsyncSession, transaction_id: uuid.UUID, updates: dict
 ) -> Transaction | None:

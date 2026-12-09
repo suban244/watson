@@ -6,6 +6,7 @@ from pydantic_ai.ui.vercel_ai import VercelAIAdapter
 
 from api.deps import SessionDep
 from api.endpoints.chat import UI_SDK_VERSION
+from api.helpers.nested_calls import stored_nested_calls, with_nested_calls
 from schema.conversation import ConversationDetail, ConversationRead, ConversationUpdate
 from services import conversations as conversation_service
 
@@ -55,17 +56,14 @@ async def get_conversation(conversation_id: uuid.UUID, session: SessionDep):
     if conversation is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
 
-    ui_messages = VercelAIAdapter.dump_messages(
-        conversation_service.load_history(conversation), sdk_version=UI_SDK_VERSION
-    )
+    history = conversation_service.load_history(conversation)
+    ui_messages = [
+        m.model_dump(mode="json", by_alias=True, exclude_none=True)
+        for m in VercelAIAdapter.dump_messages(history, sdk_version=UI_SDK_VERSION)
+    ]
     return ConversationDetail(
         **ConversationRead.model_validate(conversation).model_dump(),
-        messages=as_turns(
-            [
-                m.model_dump(mode="json", by_alias=True, exclude_none=True)
-                for m in ui_messages
-            ]
-        ),
+        messages=as_turns(with_nested_calls(ui_messages, stored_nested_calls(history))),
     )
 
 

@@ -8,6 +8,7 @@ from .people import people
 from .reminders import reminders
 from .tags import tags
 from .transactions import transactions
+from .web import web
 
 
 def make_capability_eager[DepsT](capability: Capability[DepsT]) -> Capability[DepsT]:
@@ -38,4 +39,5 @@ __all__ = [
     "reminders",
     "tags",
     "transactions",
+    "web",
 ]

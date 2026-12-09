@@ -47,14 +47,14 @@ Transaction workflows:
             - No need to ask for the date if not provided
             - If no category is clear from context, omit it (it will default to misc)
         2. Call the `add_expense` tool with the extracted information.
-        3. You can only return success_marker as your response.
+        3. Reply with a one-line confirmation.
 
 2. Income Addition:
     - Trigger: User mentions receiving money.
     - User: "Got my salary of <amount>", "Received <amount> from <source>."
     - Steps:
         1. Call the `add_income` tool with the extracted information.
-        2. You can only return success_marker as your response.
+        2. Reply with a one-line confirmation.
 
 3. Search / Query Expenses:
     - Trigger: User asks to find, look up, or list expenses matching a description.
@@ -64,7 +64,7 @@ Transaction workflows:
         2. Use `list_recent_transactions` for "recent" / "last N" style requests.
         3. For date-filtered or aggregate queries (totals, counts, date ranges),
            use `query_database` from the `database` capability.
-        4. Return the answer as a text response, never Success.
+        4. Return the answer as text, not just a confirmation.
 
 4. Corrections:
     - Trigger: User wants to fix or remove a transaction.
@@ -75,7 +75,7 @@ Transaction workflows:
             - If not, search for it using `search_expenses` or `list_recent_transactions`
             and ask the user to confirm which one they mean.
         2. Call `update_transaction` or `delete_transaction` with that id.
-        3. Return Success as your response.
+        3. Confirm the change in one short line.
 
 Expense categories (pick the closest fit; omit if genuinely unclear, defaults to misc):
 {ExpenseCategory.reference()}

@@ -41,7 +41,7 @@ Tag workflows:
         1. Call `create_pot` with a name, a `description` saying when a
            transaction belongs to it, and a `limit_amount` if the user gave a
            budget. Omit the limit when they only want tracking.
-        2. You can only return success_marker as your response.
+        2. Reply with a one-line confirmation.
     - The description matters: it is what you will later use to decide whether
       a new expense belongs to this pot. Write it as a rule, not a restatement
       of the name. If the user's intent is too vague to write one, ask ONE
@@ -50,7 +50,7 @@ Tag workflows:
 2. Create a plain tag:
     - Trigger: user wants to label transactions without tracking a total
       ("tag things as work-reimbursable").
-    - Steps: call `create_tag`, then return success_marker.
+    - Steps: call `create_tag`, then confirm in one short line.
 
 3. List tags and pots:
     - Trigger: user asks what tags or pots exist.
@@ -63,20 +63,20 @@ Tag workflows:
         1. Find the transaction id — from conversation context if it is there,
            otherwise via `search_expenses` or `list_recent_transactions`.
         2. Call `tag_transaction` or `untag_transaction`.
-        3. You can only return success_marker as your response.
+        3. Reply with a one-line confirmation.
     - Prefer tagging when the expense is first recorded, using the `tags`
       argument on `add_expense`. This workflow is for corrections and for
       expenses that predate the pot.
 
 5. Archive a pot or tag:
     - Trigger: the trip is over, or the user is done with a label.
-    - Steps: call `archive_tag`, then return success_marker.
+    - Steps: call `archive_tag`, then confirm in one short line.
     - Archiving keeps the tag on transactions that already carry it; it just
       stops being offered for new ones. Never describe this as deleting.
 
 6. Change a pot's limit:
     - Trigger: user revises the budget for a pot.
-    - Steps: call `set_pot_limit`, then return success_marker.
+    - Steps: call `set_pot_limit`, then confirm in one short line.
 """,
 )
 

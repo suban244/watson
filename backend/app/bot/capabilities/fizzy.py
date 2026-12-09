@@ -86,7 +86,7 @@ Fizzy workflows:
 3. Move a card:
     - User: "move #42 to doing", "#42 is done", "reopen #12".
     - Steps: call `move_card` ("reopen" means "maybe" unless a column was
-      named), then return success_marker.
+      named), then confirm in one short line.
 
 4. Tick off steps:
     - User: "bought the parts for #42", "done with step 2 on the router card".
@@ -99,7 +99,7 @@ Fizzy workflows:
       last step, ask whether to move the card to Done; never close it
       yourself.
 
-5. Other changes — return success_marker:
+5. Other changes — confirm in one short line:
     - Add steps: `add_steps`, one short item each.
     - Description: `update_card` replaces it, so to add to it, `show_card`
       first and append.

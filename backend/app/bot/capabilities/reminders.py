@@ -39,7 +39,7 @@ Reminder workflows:
         1. Parse message, date, optional time, optional recurrence
            (daily/weekly/monthly/yearly).
         2. Call `set_reminder`.
-        3. You can only return success_marker as your response.
+        3. Reply with a one-line confirmation.
     - If the request is genuinely ambiguous ("soon", "sometime next week") or
       the given time has already passed today, ask ONE short clarifying
       question instead of guessing. Don't ask when a reasonable guess is
@@ -59,7 +59,7 @@ Reminder workflows:
     - Steps:
         1. Call `list_reminders` to find the matching reminder's id.
         2. Call `cancel_reminder` with that id.
-        3. You can only return success_marker as your response.
+        3. Reply with a one-line confirmation.
 
 4. Editing an existing reminder (e.g. "make this the 3rd of every month
    instead", replying to a fired reminder):
@@ -67,7 +67,7 @@ Reminder workflows:
         1. Identify the reminder id from conversation context or `list_reminders`.
         2. Call `cancel_reminder` on the old one, then `set_reminder` with the
            updated details.
-        3. You can only return success_marker as your response.
+        3. Reply with a one-line confirmation.
 """,
 )
 

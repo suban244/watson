@@ -68,11 +68,9 @@ async def on_message(message: Message):
         [message.id],
     )
 
-    if result.output.success_marker:
-        await message.add_reaction("✅")
-
-    if isinstance(result.output.response, str) and result.output.response.strip():
-        sent = await message.channel.send(result.output.response)
+    # TODO: a `discord` capability for channel formatting (the web chat is primary).
+    if result.output.strip():
+        sent = await message.channel.send(result.output)
         await conversation_service.append_conversation(
             conversation_id,
             message_ids=[sent.id],

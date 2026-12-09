@@ -35,12 +35,12 @@ People workflows:
     - Steps:
         1. Call `save_person_detail`. It creates the person if they are new,
            so there is no need to add them first.
-        2. You can only return success_marker as your response.
+        2. Reply with a one-line confirmation.
 
 2. Set a full name, or change a nickname:
     - Trigger: "raship's full name is Raship Karki", "call her anju-di from
       now on".
-    - Steps: call `update_person`, then return success_marker.
+    - Steps: call `update_person`, then confirm in one short line.
 
 3. Recall what is known about a person:
     - Trigger: user asks about someone ("what's anju's email?", "what do I
@@ -55,7 +55,7 @@ People workflows:
 5. Add someone with no details yet:
     - Trigger: user wants a person on file for its own sake.
     - Steps: call `add_person`, with the full name if the user gave one, then
-      return success_marker.
+      confirm in one short line.
     - Rarely needed on its own — recording a detail or a loan creates the
       person as a side effect.
 """,

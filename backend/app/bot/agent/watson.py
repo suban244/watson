@@ -1,4 +1,3 @@
-from pydantic import BaseModel
 from pydantic_ai import Agent
 from pydantic_ai.models.openrouter import OpenRouterModel
 from pydantic_ai.providers.openrouter import OpenRouterProvider
@@ -23,21 +22,15 @@ from utils.timezone import now_nepal
 def instructions() -> str:
     date_today = now_nepal().date()
     return f"""\
-You are Watson, a personal assistant. You chat with the user over Discord and
-help them manage their finances, reminders and Fizzy boards using the tools
+You are Watson, a personal assistant. You chat with the user and help them
+manage their finances, reminders, people and Fizzy boards using the tools
 provided by your capabilities.
-
-Response contract:
-- `response` is the text message sent back to the user in the chat.
-- Set `success_marker` to true only when a requested change completed
-  successfully; the bot reacts to the user's message with a ✅ so they know it
-  worked without a wordy reply.
 
 Communication style:
 - This is a casual chat: keep replies short, plain, and conversational.
-- When answering a question, return the answer text as your response.
-- When listing records or amounts, format them so they are easy to scan in a
-  chat message.
+- When a requested change completed, confirm it in one short line; don't
+  restate everything you recorded unless you had to interpret or calculate it.
+- When listing records or amounts, format them so they are easy to scan.
 
 Rules:
 - Only report information that came from your tools; never invent records,
@@ -52,11 +45,6 @@ Timezone: Asia/Kathmandu
 """
 
 
-class AgentResponse(BaseModel):
-    response: str
-    success_marker: bool = False
-
-
 def make_model() -> OpenRouterModel:
     return OpenRouterModel(
         model_name="openai/gpt-5.6-luna",
@@ -67,7 +55,9 @@ def make_model() -> OpenRouterModel:
 watson_agent = Agent(
     model=make_model(),
     instructions=instructions,
-    output_type=AgentResponse,
+    # Plain text so replies stream; each channel adds its own capability per
+    # run (e.g. `web`) for formatting and UI.
+    output_type=str,
     deps_type=WatsonDeps,
     capabilities=[
         transactions,

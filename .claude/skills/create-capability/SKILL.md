@@ -36,12 +36,13 @@ People workflows:
     - User: "example phrasing", "another".
     - Steps:
         1. Call `tool_name`.
-        2. You can only return success_marker as your response.
+        2. Reply with a one-line confirmation.
 """,
 )
 ```
 
-- Use a plain ✅ (`success_marker` only) for simple writes. When the model had to
+- The agent replies in plain text. For simple writes, have it confirm in one
+  short line ("Reply with a one-line confirmation."). When the model had to
   interpret or calculate something (a split, a date, a guess), have it reply
   with what it recorded so the user can check.
 - Context that changes at runtime goes in an `@<cap>.instructions` hook that

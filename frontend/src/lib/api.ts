@@ -57,6 +57,22 @@ export type TagUpdate = Partial<Omit<TagCreate, 'slug'>>;
 
 const BASE = '/api/v1';
 
+/**
+ * The message to show for an error response body. FastAPI wraps errors as
+ * {"detail": ...}; the services write those strings to be shown to the user
+ * verbatim, so unwrap rather than dump JSON.
+ */
+export function errorMessage(body: string): string {
+	try {
+		const detail = JSON.parse(body)?.detail;
+		if (typeof detail === 'string') return detail;
+		if (Array.isArray(detail)) return detail.map((d) => d.msg ?? String(d)).join(', ');
+	} catch {
+		// not JSON — fall back to the raw body
+	}
+	return body;
+}
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
 	const opts: RequestInit = {
 		method,
@@ -67,18 +83,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 	const res = await fetch(`${BASE}${path}`, opts);
 	if (res.status === 204) return null as T;
 	if (!res.ok) {
-		const body = await res.text();
-		// FastAPI wraps errors as {"detail": ...}; the tag/transaction services write
-		// those strings to be shown to the user verbatim, so unwrap rather than dump JSON.
-		let message = body;
-		try {
-			const detail = JSON.parse(body)?.detail;
-			if (typeof detail === 'string') message = detail;
-			else if (Array.isArray(detail)) message = detail.map((d) => d.msg ?? String(d)).join(', ');
-		} catch {
-			// not JSON — fall back to the raw body
-		}
-		throw new Error(message || `HTTP ${res.status}`);
+		throw new Error(errorMessage(await res.text()) || `HTTP ${res.status}`);
 	}
 	return res.json() as Promise<T>;
 }
@@ -108,8 +113,7 @@ export const listTransactions = (
 	return request('GET', `/transactions/list/?${params}`);
 };
 
-export const getCategories = (): Promise<string[]> =>
-	request('GET', '/transactions/categories/');
+export const getCategories = (): Promise<string[]> => request('GET', '/transactions/categories/');
 
 export interface CategoryOptions {
 	expense: string[];
@@ -287,3 +291,42 @@ export const createSharedExpense = (data: SharedExpenseCreate): Promise<SharedEx
 /** Leaves a linked transaction in place; only the entry goes. */
 export const deleteLedgerEntry = (id: string): Promise<null> =>
 	request('DELETE', `/ledger/entries/${id}/`);
+
+// ── Conversations ─────────────────────────────────────────────────────────
+
+export interface Conversation {
+	id: string;
+	title: string | null;
+	channel: string;
+	created_at: string;
+	updated_at: string;
+}
+
+/** `messages` are AI SDK UI messages, ready to hand to a `Chat`. */
+export interface ConversationDetail<M = unknown> extends Conversation {
+	messages: M[];
+}
+
+export const listConversations = (limit = 50): Promise<Conversation[]> =>
+	request('GET', `/conversations/list/?limit=${limit}`);
+
+export const getConversation = <M = unknown>(id: string): Promise<ConversationDetail<M>> =>
+	request('GET', `/conversations/${id}/`);
+
+export const renameConversation = (id: string, title: string): Promise<Conversation> =>
+	request('PATCH', `/conversations/${id}/`, { title });
+
+export const deleteConversation = (id: string): Promise<null> =>
+	request('DELETE', `/conversations/${id}/`);
+
+/** Asks the server to stop a running reply; whatever was written so far is kept.
+ * Resolves false when nothing was running. */
+export async function stopChat(id: string): Promise<boolean> {
+	const res = await fetch(`${BASE}/chat/${id}/stop/`, { method: 'POST' });
+	return res.ok;
+}
+
+/** Add a message to the reply being written. Its enqueue id; throws if nothing is running. */
+export async function steerChat(id: string, text: string): Promise<string> {
+	return (await request<{ id: string }>('POST', `/chat/${id}/steer/`, { text })).id;
+}

@@ -15,10 +15,9 @@ The point is to be over-engineered.
 A FastAPI app with the Discord bot running inside it, a taskiq worker and scheduler for
 background jobs, Postgres (ParadeDB, for full-text search, pgvector, for vector search) and Redis. The agent is
 `pydantic-ai` on an OpenRouter model, built from the capability modules in
-`backend/app/bot/capabilities/` — transactions, tags, reminders, charts, and read-only
-SQL over its own database. Receipt photos go to Mistral for extraction first.
-
-CodeMode for some lite data analysis and charting, and read only sql queries over the database.
+`backend/app/bot/capabilities/` — transactions, tags, reminders, charts, ledger, people,
+Fizzy, and read-only SQL in CodeMode. Receipt photos go to Mistral for extraction first.
+A separate agent posts a weekly money review every Monday.
 
 ## Running it
 
@@ -66,7 +65,8 @@ and [docs/BACKUP.md](docs/BACKUP.md).
 - [ ] RAG over personal Obsidian notes
 - [ ] Backup and restore DB
 - [ ] Voice input
-- [ ] Integrate with self hosted Fizzy (https://fizzy.do)
-- [ ] Facts about people, searchable and filterable by person ("when is raship's birthday?")
+- [x] Integrate with self hosted Fizzy (https://fizzy.do)
+- [x] Facts about people, searchable and filterable by person ("when is raship's birthday?")
+- [x] Bill splitting and a per-person ledger
 - [ ] Email someone about money they owe, pulled from their ledger
-- [ ] Weekly summary compares each category to its usual spend
+- [x] Weekly summary compares each category to its usual spend

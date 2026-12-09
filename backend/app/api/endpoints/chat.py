@@ -2,11 +2,15 @@ import base64
 import mimetypes
 import uuid
 from collections.abc import AsyncIterator
+from dataclasses import dataclass
+from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import ValidationError
-from pydantic_ai import AgentRunResult
+from pydantic_ai import AgentRunResult, RunContext
+from pydantic_ai.capabilities import AbstractCapability
+from pydantic_ai.exceptions import RunCancelled
 from pydantic_ai.ui.vercel_ai import VercelAIAdapter
 from pydantic_ai.ui.vercel_ai.request_types import SubmitMessage
 from pydantic_ai.ui.vercel_ai.response_types import BaseChunk, DataChunk, FileChunk
@@ -22,6 +26,40 @@ from services import conversations as conversation_service
 UI_SDK_VERSION = 7
 
 router = APIRouter()
+
+
+@dataclass
+class _StopHandle(AbstractCapability[Any]):
+    """Keeps a run's context so a stop request can cancel it from outside.
+
+    `ctx.cancel()` is first-party cancellation: the run ends with `RunCancelled`
+    and keeps everything written so far, unlike the client dropping the
+    connection, which kills the run before anything is saved.
+    """
+
+    ctx: RunContext[Any] | None = None
+
+    async def before_run(self, ctx: RunContext[Any]) -> None:
+        self.ctx = ctx
+
+    def stop(self) -> bool:
+        if self.ctx is None:
+            return False
+        self.ctx.cancel()
+        return True
+
+
+# The API runs as one process (the Discord bot lives in it too), so the runs in
+# flight can be tracked in memory.
+_active_runs: dict[uuid.UUID, _StopHandle] = {}
+
+
+@router.post("/{conversation_id}/stop/", status_code=204)
+async def stop_chat(conversation_id: uuid.UUID) -> None:
+    """Stop the reply being written in a conversation, keeping what's done."""
+    handle = _active_runs.get(conversation_id)
+    if handle is None or not handle.stop():
+        raise HTTPException(status_code=404, detail="Nothing is running in this chat.")
 
 
 @router.post("/")
@@ -83,10 +121,29 @@ async def chat(request: Request) -> Response:
                 type="data-conversation-title", data={"title": title}, transient=True
             )
 
+    async def on_cancel(cancelled: RunCancelled) -> None:
+        async with async_session_maker() as session:
+            await conversation_service.save_history(
+                session, conversation_id, cancelled.all_messages()
+            )
+
+    handle = _StopHandle()
+    _active_runs[conversation_id] = handle
     stream = adapter.run_stream(
         message_history=history,
         deps=deps,
-        capabilities=[web],
+        capabilities=[web, handle],
         on_complete=on_complete,
+        on_cancel=on_cancel,
     )
-    return adapter.streaming_response(stream)
+
+    async def tracked() -> AsyncIterator[BaseChunk]:
+        try:
+            async for chunk in stream:
+                yield chunk
+        finally:
+            # A newer run in the same chat may have replaced this one.
+            if _active_runs.get(conversation_id) is handle:
+                del _active_runs[conversation_id]
+
+    return adapter.streaming_response(tracked())

@@ -17,6 +17,8 @@ from its first exchange.
 - 3 to 6 words, sentence case, no quotes, no trailing punctuation.
 - Name the topic, not the action: "Groceries spend this month", not
   "User asks about groceries".
+- Never put the answer in it: no amounts, results or dates from the reply.
+  "Who owes me money" -> "Outstanding debts", not "Raship owes NPR 750".
 - Reply with the title only.
 """,
 )

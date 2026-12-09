@@ -1,4 +1,5 @@
 import uuid
+from typing import Any
 
 from fastapi import APIRouter, HTTPException
 from pydantic_ai.ui.vercel_ai import VercelAIAdapter
@@ -9,6 +10,38 @@ from schema.conversation import ConversationDetail, ConversationRead, Conversati
 from services import conversations as conversation_service
 
 router = APIRouter()
+
+_VISIBLE_USER_PARTS = {"text", "file"}
+
+
+def _as_turns(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Shape dumped history the way the live stream builds it.
+
+    `dump_messages` makes one assistant message per model response and puts
+    run bookkeeping (e.g. tool-availability data after a capability loads) in
+    user messages of their own. Live, a whole turn is one assistant message.
+    The server keeps its own history, so this only changes what is displayed.
+    """
+    turns: list[dict[str, Any]] = []
+    for message in messages:
+        if message["role"] == "user" and not any(
+            part["type"] in _VISIBLE_USER_PARTS for part in message["parts"]
+        ):
+            continue
+        previous = turns[-1] if turns else None
+        if (
+            previous is not None
+            and message["role"] == "assistant"
+            and previous["role"] == "assistant"
+        ):
+            previous["parts"] = [
+                *previous["parts"],
+                {"type": "step-start"},
+                *message["parts"],
+            ]
+            continue
+        turns.append(message)
+    return turns
 
 
 @router.get("/list/", response_model=list[ConversationRead])
@@ -27,10 +60,12 @@ async def get_conversation(conversation_id: uuid.UUID, session: SessionDep):
     )
     return ConversationDetail(
         **ConversationRead.model_validate(conversation).model_dump(),
-        messages=[
-            m.model_dump(mode="json", by_alias=True, exclude_none=True)
-            for m in ui_messages
-        ],
+        messages=_as_turns(
+            [
+                m.model_dump(mode="json", by_alias=True, exclude_none=True)
+                for m in ui_messages
+            ]
+        ),
     )
 
 

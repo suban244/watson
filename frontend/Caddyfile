@@ -5,6 +5,7 @@
 :80 {
 	# API calls (relative /api/v1 from the browser, see src/lib/api.ts) go to
 	# the backend container on the internal `back` network.
+	# No `encode` here: compressing would buffer the chat's streamed replies.
 	handle /api/* {
 		reverse_proxy backend:8000
 	}
@@ -15,7 +16,6 @@
 		root * /srv
 		try_files {path} /index.html
 		file_server
+		encode gzip
 	}
-
-	encode gzip
 }

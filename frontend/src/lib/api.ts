@@ -108,8 +108,7 @@ export const listTransactions = (
 	return request('GET', `/transactions/list/?${params}`);
 };
 
-export const getCategories = (): Promise<string[]> =>
-	request('GET', '/transactions/categories/');
+export const getCategories = (): Promise<string[]> => request('GET', '/transactions/categories/');
 
 export interface CategoryOptions {
 	expense: string[];
@@ -287,3 +286,37 @@ export const createSharedExpense = (data: SharedExpenseCreate): Promise<SharedEx
 /** Leaves a linked transaction in place; only the entry goes. */
 export const deleteLedgerEntry = (id: string): Promise<null> =>
 	request('DELETE', `/ledger/entries/${id}/`);
+
+// ── Conversations ─────────────────────────────────────────────────────────
+
+export interface Conversation {
+	id: string;
+	title: string | null;
+	channel: string;
+	created_at: string;
+	updated_at: string;
+}
+
+/** `messages` are AI SDK UI messages, ready to hand to a `Chat`. */
+export interface ConversationDetail<M = unknown> extends Conversation {
+	messages: M[];
+}
+
+export const listConversations = (limit = 50): Promise<Conversation[]> =>
+	request('GET', `/conversations/list/?limit=${limit}`);
+
+export const getConversation = <M = unknown>(id: string): Promise<ConversationDetail<M>> =>
+	request('GET', `/conversations/${id}/`);
+
+export const renameConversation = (id: string, title: string): Promise<Conversation> =>
+	request('PATCH', `/conversations/${id}/`, { title });
+
+export const deleteConversation = (id: string): Promise<null> =>
+	request('DELETE', `/conversations/${id}/`);
+
+/** Asks the server to stop a running reply; whatever was written so far is kept.
+ * Resolves false when nothing was running. */
+export async function stopChat(id: string): Promise<boolean> {
+	const res = await fetch(`${BASE}/chat/${id}/stop/`, { method: 'POST' });
+	return res.ok;
+}

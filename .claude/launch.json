@@ -1,0 +1,20 @@
+{
+	"version": "0.0.1",
+	"configurations": [
+		{
+			"name": "api",
+			"runtimeExecutable": "bash",
+			"runtimeArgs": [
+				"-c",
+				"cd /Users/suban/Documents/watson/backend && POSTGRES_HOST=localhost PYTHONPATH=app:/private/tmp/claude-501/s/281301494408/scratchpad uv run --env-file ../.env uvicorn dev_api:app --port 8000"
+			],
+			"port": 8000
+		},
+		{
+			"name": "web",
+			"runtimeExecutable": "bash",
+			"runtimeArgs": ["-c", "cd /Users/suban/Documents/watson/frontend && npm run dev -- --port 5173 --strictPort"],
+			"port": 5173
+		}
+	]
+}

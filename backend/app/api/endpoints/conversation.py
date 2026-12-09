@@ -1,0 +1,55 @@
+import uuid
+
+from fastapi import APIRouter, HTTPException
+from pydantic_ai.ui.vercel_ai import VercelAIAdapter
+
+from api.deps import SessionDep
+from api.endpoints.chat import UI_SDK_VERSION
+from schema.conversation import ConversationDetail, ConversationRead, ConversationUpdate
+from services import conversations as conversation_service
+
+router = APIRouter()
+
+
+@router.get("/list/", response_model=list[ConversationRead])
+async def list_conversations(session: SessionDep, limit: int = 50):
+    return await conversation_service.list_conversations(session, limit=limit)
+
+
+@router.get("/{conversation_id}/", response_model=ConversationDetail)
+async def get_conversation(conversation_id: uuid.UUID, session: SessionDep):
+    conversation = await conversation_service.get_conversation(session, conversation_id)
+    if conversation is None:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+
+    ui_messages = VercelAIAdapter.dump_messages(
+        conversation_service.load_history(conversation), sdk_version=UI_SDK_VERSION
+    )
+    return ConversationDetail(
+        **ConversationRead.model_validate(conversation).model_dump(),
+        messages=[
+            m.model_dump(mode="json", by_alias=True, exclude_none=True)
+            for m in ui_messages
+        ],
+    )
+
+
+@router.patch("/{conversation_id}/", response_model=ConversationRead)
+async def rename_conversation(
+    conversation_id: uuid.UUID, body: ConversationUpdate, session: SessionDep
+):
+    try:
+        conversation = await conversation_service.set_title(
+            session, conversation_id, body.title
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if conversation is None:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    return conversation
+
+
+@router.delete("/{conversation_id}/", status_code=204)
+async def delete_conversation(conversation_id: uuid.UUID, session: SessionDep):
+    if not await conversation_service.delete_conversation(session, conversation_id):
+        raise HTTPException(status_code=404, detail="Conversation not found")

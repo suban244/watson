@@ -240,6 +240,21 @@ class DiscordConversation(PrimaryTimestamped):
     )
 
 
+class Conversation(PrimaryUUIDTimestamped):
+    """A chat thread; `messages` is the pydantic-ai history, the source of truth."""
+
+    __tablename__ = "conversations"
+
+    title: Mapped[str | None] = mapped_column(String, nullable=True)
+    channel: Mapped[str] = mapped_column(
+        String, nullable=False, default="web", server_default="web"
+    )
+    messages: Mapped[list] = mapped_column(
+        MutableList.as_mutable(JSONB), nullable=False, default=list
+    )
+    __table_args__ = (Index("ix_conversations_updated_at", "updated_at"),)
+
+
 # class Budget(PrimaryUUIDTimestamped):
 #     __tablename__ = "budgets"
 

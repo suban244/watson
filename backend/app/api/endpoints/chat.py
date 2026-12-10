@@ -17,6 +17,7 @@ from pydantic_ai.ui.vercel_ai import VercelAIAdapter
 from pydantic_ai.ui.vercel_ai.request_types import SubmitMessage
 from pydantic_ai.ui.vercel_ai.response_types import BaseChunk, DataChunk, FileChunk
 
+from api.helpers.nested_calls import show_nested_calls
 from bot.agent.deps import WatsonDeps
 from bot.agent.titler import generate_title
 from bot.agent.watson import watson_agent
@@ -192,7 +193,7 @@ async def chat(request: Request) -> Response:
     stream = adapter.run_stream(
         message_history=history,
         deps=deps,
-        capabilities=[web, run.control],
+        capabilities=[web, show_nested_calls(), run.control],
         on_complete=on_complete,
         on_cancel=on_cancel,
     )

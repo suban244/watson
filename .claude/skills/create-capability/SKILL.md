@@ -96,6 +96,25 @@ async def person_history(params: PersonHistoryParams) -> PersonLedger:
 4. If another capability's instructions would otherwise grab this request
    (e.g. a loan recorded as an expense), add a routing line there.
 
+## Web chat components
+
+A tool whose result the web chat draws as a component instead of a chip.
+`show_stats`, `show_chart` and `show_transactions` in `bot/capabilities/web.py`
+are the examples.
+
+1. **The tool** goes in the `web` capability, so Discord never sees it. It's an
+   ordinary tool returning a schema object from `schema/display.py`; that object
+   is the component's `output`. Take ids or filters and read the rows yourself
+   rather than accepting rows the model copied.
+2. **The component** goes in `frontend/src/lib/chat/components/<Name>.svelte`.
+   It takes one prop, `output`, typed to match the schema.
+3. **Register it** in `components/index.ts`: `tool_name: { component, loading }`.
+4. **Say when to use it** in the `web` instructions' "Components" section.
+
+Nothing else is needed. Watson calls the tool inside `run_code`, and
+`api/helpers/nested_calls.py` streams every nested call to the UI and rebuilds
+them on reload. A call made outside `run_code` renders through the same registry.
+
 ## Comments
 
 Keep them minimal. Tool docstrings, `Field` descriptions and `instructions` are

@@ -2,7 +2,7 @@
 	import './layout.css';
 	import favicon from '$lib/assets/favicon.svg';
 	import { page } from '$app/state';
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { onMount, tick } from 'svelte';
 	import Icon from '$lib/components/Icon.svelte';
@@ -26,6 +26,16 @@
 	onMount(() => conversations.load());
 
 	const isChatRoute = $derived(page.url.pathname === '/' || page.url.pathname.startsWith('/c/'));
+
+	// ── Phones: the sidebar is a drawer behind the top bar's menu button ──
+	let navOpen = $state(false);
+	afterNavigate(() => (navOpen = false));
+
+	const pageTitle = $derived.by(() => {
+		if (!isChatRoute) return pages.find((p) => p.href === page.url.pathname)?.label ?? 'Watson';
+		const chat = conversations.items.find((c) => c.id === conversations.activeId);
+		return chat?.title ?? 'Watson';
+	});
 
 	function isActiveChat(id: string) {
 		return isChatRoute && conversations.activeId === id;
@@ -81,9 +91,26 @@
 
 <svelte:head><link rel="icon" href={favicon} /></svelte:head>
 
-<div class="flex h-screen overflow-hidden">
-	<!-- ── Sidebar ── -->
-	<nav class="flex w-[248px] min-w-[248px] flex-col overflow-hidden border-r border-line bg-card">
+<svelte:window onkeydown={(e) => e.key === 'Escape' && (navOpen = false)} />
+
+<div class="flex h-dvh overflow-hidden">
+	{#if navOpen}
+		<button
+			type="button"
+			aria-label="Close menu"
+			onclick={() => (navOpen = false)}
+			class="fixed inset-0 z-30 bg-ink/30 md:hidden"
+		></button>
+	{/if}
+
+	<!-- ── Sidebar: a drawer on phones ── -->
+	<nav
+		class={[
+			'fixed inset-y-0 left-0 z-40 flex w-[280px] flex-col overflow-hidden border-r border-line bg-card pb-[env(safe-area-inset-bottom)] transition-transform duration-200',
+			'md:static md:w-[248px] md:min-w-[248px] md:translate-x-0 md:transition-none',
+			navOpen ? 'translate-x-0 shadow-xl' : '-translate-x-full'
+		]}
+	>
 		<!-- Brand -->
 		<div class="flex items-center gap-[10px] px-4 pt-5 pb-4">
 			<div
@@ -164,6 +191,7 @@
 						<!-- Same colour as the row, with a fade, so the title clips under the icons. -->
 						<div
 							class="absolute right-0 hidden items-center rounded-r-lg pr-1 group-focus-within:flex group-hover:flex
+								{active ? '[@media(hover:none)]:flex' : ''}
 								{active
 								? 'bg-accent-soft shadow-[-12px_0_10px_var(--color-accent-soft)]'
 								: 'bg-cream-2 shadow-[-12px_0_10px_var(--color-cream-2)]'}"
@@ -188,10 +216,37 @@
 		</div>
 	</nav>
 
-	<!-- ── Main content ── -->
-	<main class="w-full flex-1 overflow-x-hidden overflow-y-auto bg-cream">
-		{@render children()}
-	</main>
+	<div class="flex min-w-0 flex-1 flex-col">
+		<!-- ── Top bar, phones only ── -->
+		<header
+			class="flex h-12 shrink-0 items-center gap-1 border-b border-line bg-card px-1 pt-[env(safe-area-inset-top)] md:hidden"
+		>
+			<button
+				type="button"
+				aria-label="Open menu"
+				aria-expanded={navOpen}
+				onclick={() => (navOpen = true)}
+				class="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg text-ink-2 hover:bg-cream-2"
+			>
+				<Icon name="menu" size={18} />
+			</button>
+			<p class="min-w-0 flex-1 truncate text-center font-serif text-[15px] font-semibold text-ink">
+				{pageTitle}
+			</p>
+			<a
+				href={resolve('/')}
+				aria-label="New chat"
+				class="flex h-10 w-10 items-center justify-center rounded-lg text-accent hover:bg-accent-soft"
+			>
+				<Icon name="plus" size={18} />
+			</a>
+		</header>
+
+		<!-- ── Main content ── -->
+		<main class="min-h-0 w-full flex-1 overflow-x-hidden overflow-y-auto bg-cream">
+			{@render children()}
+		</main>
+	</div>
 </div>
 
 <ConfirmModal

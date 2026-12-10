@@ -91,7 +91,7 @@
 		Couldn't draw this chart: {failed}
 	</p>
 {:else}
-	<div class="my-2 rounded-xl border border-line bg-card p-4">
+	<div class="my-2 rounded-xl border border-line bg-card p-3 sm:p-4">
 		<div bind:this={element} class="w-full"></div>
 	</div>
 {/if}

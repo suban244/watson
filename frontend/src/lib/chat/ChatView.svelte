@@ -120,8 +120,12 @@
 		settle();
 	}
 
+	// On a touch keyboard Enter is the only way to start a new line, so there
+	// it does that and the button sends.
+	const touch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+
 	function onKeydown(e: KeyboardEvent) {
-		if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+		if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !touch) {
 			e.preventDefault();
 			send(input);
 		}
@@ -166,7 +170,8 @@
 			autoTop = scroller.scrollTop;
 		});
 		if (content) observer.observe(content);
-		textarea?.focus();
+		// On a phone this would open the keyboard over the thread.
+		if (!touch) textarea?.focus();
 	});
 	onDestroy(() => {
 		observer?.disconnect();
@@ -221,7 +226,7 @@
 
 {#snippet avatar()}
 	<div
-		class="mt-[2px] flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent font-serif text-[13px] font-semibold text-white"
+		class="mt-[2px] hidden h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent font-serif text-[13px] font-semibold text-white sm:flex"
 	>
 		W
 	</div>
@@ -231,7 +236,7 @@
 	<div class="flex flex-col items-end gap-1">
 		<div
 			class={[
-				'max-w-[80%] rounded-2xl rounded-br-md bg-accent-soft px-4 py-[10px] text-[14px] whitespace-pre-wrap text-ink',
+				'max-w-[85%] rounded-2xl rounded-br-md bg-accent-soft px-4 py-[10px] text-[14px] whitespace-pre-wrap text-ink sm:max-w-[80%]',
 				pending && 'opacity-60'
 			]}
 		>
@@ -245,7 +250,7 @@
 
 <div class="flex h-full flex-col">
 	<div bind:this={scroller} onscroll={onScroll} class="flex-1 overflow-y-auto">
-		<div bind:this={content} class="mx-auto w-full max-w-[760px] px-6 pt-8 pb-6">
+		<div bind:this={content} class="mx-auto w-full max-w-[760px] px-4 pt-5 pb-6 sm:px-6 sm:pt-8">
 			{#if chat.messages.length === 0}
 				<div class="flex min-h-[55vh] flex-col items-center justify-center text-center">
 					<div
@@ -257,7 +262,7 @@
 					<p class="mt-1 text-[13px] text-ink-3">
 						Spending, budgets, the ledger, reminders, your boards.
 					</p>
-					<div class="mt-6 grid w-full max-w-[520px] grid-cols-2 gap-2">
+					<div class="mt-6 grid w-full max-w-[520px] grid-cols-1 gap-2 sm:grid-cols-2">
 						{#each suggestions as suggestion (suggestion)}
 							<button
 								type="button"
@@ -341,7 +346,9 @@
 	</div>
 
 	<!-- ── Composer ── -->
-	<div class="border-t border-line bg-cream px-6 pt-3 pb-5">
+	<div
+		class="border-t border-line bg-cream px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-3 sm:pb-5"
+	>
 		<form
 			class="mx-auto flex w-full max-w-[760px] items-end gap-2 rounded-2xl border border-line bg-card p-2 shadow-sm focus-within:border-accent"
 			onsubmit={(e) => {
@@ -357,7 +364,7 @@
 				rows="1"
 				placeholder={busy ? 'Add to the reply…' : 'Message Watson…'}
 				aria-label="Message Watson"
-				class="max-h-[200px] flex-1 resize-none border-none bg-transparent px-2 py-[7px] text-[14px] text-ink placeholder:text-ink-3 focus:ring-0"
+				class="max-h-[200px] min-w-0 flex-1 resize-none border-none bg-transparent px-2 py-[7px] text-[16px] text-ink placeholder:text-ink-3 focus:ring-0 sm:text-[14px]"
 			></textarea>
 			{#if !busy || input.trim()}
 				<button
@@ -382,7 +389,9 @@
 				</button>
 			{/if}
 		</form>
-		<p class="mx-auto mt-2 max-w-[760px] text-center font-mono text-[10px] text-ink-3">
+		<p
+			class="mx-auto mt-2 hidden max-w-[760px] text-center font-mono text-[10px] text-ink-3 sm:block"
+		>
 			Enter to send · Shift+Enter for a new line
 		</p>
 	</div>
